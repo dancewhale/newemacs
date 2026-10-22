@@ -154,6 +154,13 @@ While we are at it, let’s readd, and relabel the ~z~ command functions:
 * clipboard
 #+name: cliboard-manager
 #+begin_src emacs-lisp  :comments link
+  (use-package xclip
+    :ensure t
+    :config
+    (setq xclip-method 'wl-copy
+          xclip-program "wl-copy"
+          select-enable-clipboard t)
+    (xclip-mode 1))
 
   (setq select-enable-clipboard t)   ; 将 kill-ring 与剪贴板绑定
   (setq save-interprogram-paste-before-kill t)  ; 防止 kill 覆盖剪贴板内容

@@ -244,6 +244,113 @@ A literate programming file for Emacs term configuring.
    "C-/"      '(vterm-undo                    :which-key "vterm undo")
    )
 #+end_src
+* kitty
+用于在gui 中打开kitty scroll_pager 内容。
+#+name: ecopy-open
+#+begin_src emacs-lisp  :comments link
+  (defun my/ecopy-prepare-buffer (buf file)
+    "Load FILE into BUF, colorize ANSI, then make it read-only."
+    (with-current-buffer buf
+      (let ((inhibit-read-only t))
+        ;; Remove the previous read-only mode first.
+        (read-only-mode -1)
+        (fundamental-mode)
+        (erase-buffer)
+
+        ;; Load raw Kitty scrollback.
+        (insert-file-contents file)
+
+        ;; Convert ANSI sequences before enabling read-only.
+        (xterm-color-colorize-buffer)
+
+        ;; Clear the modified flag.
+        (set-buffer-modified-p nil))
+
+      ;; Read-only only after processing is complete.
+      (special-mode)
+      (setq-local truncate-lines t)
+      (goto-char (point-max))
+
+      (evil-normal-state))
+    buf)
+
+  (defun my/ecopy-open (file)
+    "Open Kitty scrollback in the existing GUI Emacs."
+    (let* ((buf (get-buffer-create "*kitty-ecopy*"))
+           (frame
+            (or (seq-find
+                 (lambda (f)
+                   (and (display-graphic-p f)
+                        (frame-visible-p f)))
+                 (frame-list))
+                (seq-find #'display-graphic-p
+                          (frame-list)))))
+
+      (my/ecopy-prepare-buffer buf file)
+
+      (unless frame
+        (error "No graphical Emacs frame found"))
+
+      (with-selected-frame frame
+        (switch-to-buffer buf))
+
+      (make-frame-visible frame)
+      (raise-frame frame)
+      (select-frame-set-input-focus frame)
+      t))
+  #+end_src
+
+让emacs 在打开kitty 临时文件后自动进行ANSI 转换。
+这样只有名称符合 kitty-ecopy-XXXXXX 格式的文件才会进入特殊复制模式，普通文件不受影响。
+#+name: ansi-convert
+#+begin_src emacs-lisp  :comments link
+  (define-derived-mode my/kitty-tty-copy-mode
+    special-mode "Kitty-Copy"
+    "Read-only Kitty scrollback in a terminal client."
+    (setq-local truncate-lines t))
+
+  (evil-set-initial-state 'my/kitty-tty-copy-mode 'normal)
+
+  (defun my/kitty-tty-copy-setup ()
+    "Prepare Kitty scrollback before enabling read-only mode."
+    (when (and buffer-file-name
+               (string-match-p
+                "\\`kitty-ecopy-[A-Za-z0-9]+\\'"
+                (file-name-nondirectory buffer-file-name)))
+
+      ;; Explicitly disable read-only first.
+      (let ((inhibit-read-only t))
+        (read-only-mode -1)
+        (fundamental-mode)
+
+        ;; ANSI conversion must happen before special-mode.
+        (xterm-color-colorize-buffer)
+        (set-buffer-modified-p nil))
+
+      ;; Switch to the copy-only mode.
+      (my/kitty-tty-copy-mode)
+      (goto-char (point-max))
+      (evil-normal-state)))
+
+  (add-hook 'find-file-hook #'my/kitty-tty-copy-setup)
+
+  #+end_src
+
+
+为了让终端模式中的 q 直接退出终端 client.
+#+begin_src emacs-lisp  :comments link
+  (defun my/kitty-tty-copy-quit ()
+    "Close the terminal client frame without killing Emacs."
+    (interactive)
+    (save-buffers-kill-terminal))
+
+  (evil-define-key 'normal my/kitty-tty-copy-mode-map
+    (kbd "q") #'my/kitty-tty-copy-quit)
+
+#+end_src
+
+
+
 * Technical Artifacts :noexport:
 Let's =provide= a name so we can =require= this file:
 

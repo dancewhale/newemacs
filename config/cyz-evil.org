@@ -52,6 +52,7 @@ I split the configuration of Evil mode into sections. First, global settings:
           evil-disable-insert-state-bindings t
           evil-want-keybinding nil      ; work with evil-collection
           evil-want-integration t
+          evil-want-clipboard t
           evil-want-C-u-scroll nil
           evil-want-C-i-jump nil
           evil-escape-key-sequence "jk"
