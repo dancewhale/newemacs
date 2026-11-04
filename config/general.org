@@ -255,6 +255,99 @@ While we are at it, let’s readd, and relabel the ~z~ command functions:
 
 
 
+*  jump
+gumshoe 记录和跳转
+#+name: gumshoe
+#+begin_src emacs-lisp  :comments link
+
+  (use-package gumshoe
+    :ensure t
+    :demand t
+
+    :custom
+    ;; History storage
+    (gumshoe-backlog-type 'ring)
+    (gumshoe-log-len 500)
+
+    ;; Automatic tracking
+    (gumshoe-follow-distance 12)
+    (gumshoe-idle-time 30)
+
+    ;; Footprint visualization
+    (gumshoe-show-footprints-p t)
+    (gumshoe-footprint-strategy 'cover-old)
+    (gumshoe-footprint-radius 1)
+
+    ;; Backtracking behavior
+    (gumshoe-auto-cancel-backtracking-p t)
+
+    ;; Minibuffer presentation
+    (gumshoe-slot-schema '(time buffer position line))
+    (gumshoe-peruse-separator " | ")
+
+    :bind
+    (("s-e j j" . gumshoe-backtrack)
+     ("s-e j r" . gumshoe-backtrack-resume)
+     ("s-e j b" . gumshoe-buf-backtrack)
+     ("s-e j w" . gumshoe-win-backtrack)
+     ("s-e j m" . gumshoe-marker-backtrack)
+     ("s-e j d" . gumshoe-drop-marker))
+
+    :config
+    ;; Ignore temporary and non-source buffers.
+    (dolist (mode '(completion-list-mode
+                    messages-buffer-mode))
+      (add-to-list 'gumshoe-ignored-major-modes mode))
+
+    ;; Start tracking only after configuration is ready.
+    (global-gumshoe-mode 1))
+
+
+  ;;; ============================================================
+  ;;; Gumshoe: High-priority navigation keys
+  ;;; Compatible with Evil, Evil Collection and Org Mode
+  ;;; ============================================================
+
+  (with-eval-after-load 'evil
+    (with-eval-after-load 'gumshoe
+
+      ;; 1. Create a dedicated keymap.
+      (defvar my-gumshoe-override-map
+        (let ((map (make-sparse-keymap)))
+          (define-key map (kbd "[")
+                      #'gumshoe-backtracking-back)
+          (define-key map (kbd "]")
+                      #'gumshoe-backtracking-forward)
+          (define-key map (kbd "q")
+                      #'gumshoe-backtrack-quit)
+          (define-key map (kbd "RET")
+                      #'gumshoe-backtrack-quit)
+          (define-key map (kbd "C-r")
+                      #'gumshoe-backtrack-restart)
+          (define-key map (kbd "C-c")
+                      #'gumshoe-backtrack-cancel)
+          (define-key map (kbd "C-v")
+                      #'gumshoe-backtrack-resume)
+          map)
+        "High-priority keymap for Gumshoe backtracking.")
+
+      ;; 2. Activate only while Gumshoe is backtracking.
+      (defvar my-gumshoe-override-map-alist
+        `((global-gumshoe-backtracking-mode
+           . ,my-gumshoe-override-map))
+        "Emulation keymap alist for Gumshoe.")
+
+      ;; 3. Put our map ahead of Evil's emulation maps.
+      (setq emulation-mode-map-alists
+            (cons 'my-gumshoe-override-map-alist
+                  (delq 'my-gumshoe-override-map-alist
+                        emulation-mode-map-alists)))))
+
+
+#+end_src
+
+
+
 * Top-Level Operations
 Let's try this general "space" prefix by defining some top-level operations, including hitting ~space~ twice to bring up the =M-x= collection of functions:
 #+begin_src emacs-lisp
